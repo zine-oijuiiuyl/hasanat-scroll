@@ -1,7 +1,7 @@
 // Full-screen sheets: session summary, progress and settings, the sins counter, prayer times and the Qibla.
 import { stopRecite, setReciteVolume } from "./recite";
 import Slider from "@react-native-community/slider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +29,9 @@ import { SheetMiner } from "./Rock";
 import { HeartedPanel } from "./Hearts";
 import { WEATHERS } from "./Weather";
 import { Ico, IconText } from "./Icons";
+import AdBanner from "./AdBanner";
+import { buy, hasPrivacyForm, maybeInterstitial, openPrivacyForm, restore, shop, shopVersion, subscribeShop } from "./monetize";
+import "./shop-i18n";
 
 // The liquid bubble scroll sound (Zine, 2026-10-28). Translations are mine, like the rest of the app's strings.
 const BUBBLE = { en: "Bubble", ar: "فقاعة", fr: "Bulle", es: "Burbuja", tr: "Baloncuk", ur: "بلبلہ", id: "Gelembung", bn: "বুদবুদ", ru: "Пузырёк", de: "Blase" };
@@ -250,8 +253,8 @@ export function Summary({ sm }) {
   const evolved = sm.stageEnd > sm.stageStart;
   return (
     <Sheet bg={GREY_BG} actions={<>
-      <Btn title={t("reset")} onPress={() => { hapTick(); resetSession(); }} testID="reset" />
-      <Btn title={t("again")} primary style={{ flex: 1 }} onPress={() => keepScrolling(sm)} testID="again" />
+      <Btn title={t("reset")} onPress={() => { hapTick(); resetSession(); maybeInterstitial(!!G.adhan); }} testID="reset" />
+      <Btn title={t("again")} primary style={{ flex: 1 }} onPress={() => { keepScrolling(sm); maybeInterstitial(!!G.adhan); }} testID="again" />
     </>}>
       <Hero>
         <Text style={u.arh}>{sm.taps ? "مَا شَاءَ ٱللَّٰهُ" : "بِسْمِ ٱللَّٰهِ"}</Text>
@@ -266,6 +269,7 @@ export function Summary({ sm }) {
         <Tile icon="✦" v={num(L.said)} k={t("allPts")} /><Tile icon="⏱" v={fmtTime(sm.end - sm.start)} k={t("time")} />
         <Tile icon="⭐" v={sm.golden} k={t("goldenTile")} /><Tile icon="📅" v={L.streak} k={t("streak")} /><Tile icon="📿" v={rows.length} k={t("types")} />
       </Tiles>
+      <AdBanner />
       {L.debt ? (
         <Panel>
           <Label>⚖️ {t("debtTitle")}</Label>
@@ -303,6 +307,52 @@ export function Summary({ sm }) {
       {askToRate() ? <Rate ask later /> : null}
       <Panel><LangPicker /></Panel>
       <Text style={u.note}>{t("disclaimer")}</Text>
+    </Sheet>
+  );
+}
+
+// The two one-time $1 purchases (monetize.js): only where they can be bought (the Android build from Google Play).
+export function Shop() {
+  useSyncExternalStore(subscribeShop, shopVersion);
+  const [msg, setMsg] = useState("");
+  const M = shop();
+  if (!M.sells && !hasPrivacyForm()) return null;
+  const price = k => t("oneTime", { p: M.prices[k] || "$1" });
+  const get = async k => { hapTick(); const r = await buy(k); setMsg(r === "ok" ? t(k === "no_ads" ? "adsOffDone" : "learnUnlockDone") : r === "cancel" ? "" : t("buyFail")); };
+  return (
+    <Panel>
+      <Label>{t("shopTitle")}</Label>
+      {M.sells ? <>
+        {M.owned.no_ads ? <Text style={s.strong}>✓ {t("adsOffDone")}</Text> : <><Text style={[u.note, { textAlign: "left" }]}>{t("adsLine", { p: M.prices.no_ads || "$1" })}</Text><Btn primary title={t("adsOff") + " · " + price("no_ads")} onPress={() => get("no_ads")} testID="buyNoAds" /></>}
+        {M.owned.learn ? <Text style={s.strong}>✓ {t("learnUnlockDone")}</Text> : <Btn title={"📖 " + t("learnUnlock") + " · " + price("learn")} onPress={() => get("learn")} testID="buyLearn" />}
+        <Pressable onPress={async () => { const ok = await restore(); setMsg(t(ok ? "restoreOk" : "restoreNone")); }} testID="restoreBuy"><Text style={s.rateLater}>{t("restoreBuy")}</Text></Pressable>
+      </> : null}
+      {hasPrivacyForm() ? <Pressable onPress={openPrivacyForm}><Text style={s.rateLater}>{t("adPrivacy")}</Text></Pressable> : null}
+      {msg ? <Text style={s.faint}>{msg}</Text> : null}
+    </Panel>
+  );
+}
+
+// Shown when someone who finished the 7 free lessons taps the next one (LearnScreens.js).
+function Unlock() {
+  useSyncExternalStore(subscribeShop, shopVersion);
+  const [msg, setMsg] = useState("");
+  const M = shop();
+  const p = M.prices.learn || "$1";
+  useEffect(() => { if (M.owned.learn) closeView(); }, [M.owned.learn]);
+  const get = async () => { hapTick(); const r = await buy("learn"); if (r === "error") setMsg(t("buyFail")); };
+  return (
+    <Sheet actions={<>
+      <Btn title={t("notNow")} onPress={closeView} testID="unlockLater" />
+      <Btn primary style={{ flex: 1 }} title={M.busy ? "…" : t("learnUnlock") + " · " + p} onPress={get} testID="unlockBuy" />
+    </>}>
+      <Hero>
+        <Ico e="📖" size={72} />
+        <Text style={[u.big, { fontSize: 26, textAlign: "center" }]}>{t("unlockT")}</Text>
+        <Cap>{t("unlockS", { p })}</Cap>
+      </Hero>
+      {msg ? <Panel gold><Text style={[s.strong, { flex: 1 }]}>{msg}</Text></Panel> : null}
+      <Pressable onPress={async () => { const ok = await restore(); if (!ok) setMsg(t("restoreNone")); }}><Text style={s.rateLater}>{t("restoreBuy")}</Text></Pressable>
     </Sheet>
   );
 }
@@ -529,6 +579,8 @@ export function Progress() {
         <Btn title={sure ? t("wipeSure") : t("wipe")} danger={!sure} style={sure && { backgroundColor: "#a33a2c" }} onPress={() => { if (!sure) setSure(true); else { setSure(false); wipeEverything(); } }} />
         {calm ? null : <Btn title={L.gender === "f" ? t("swapBoy") : t("swapGirl")} onPress={swapBuddy} />}
       </Panel>
+      <AdBanner />
+      <Shop />
       {/* Rating sits last in every mode (Zine, 2026-10-29). */}
       <Rate />
       <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} testID="privacy"><Text style={s.rateLater}>{t("privacy")}</Text></Pressable>
@@ -670,6 +722,7 @@ export default function Sheets() {
   if (v.name === "lesson") return <Lesson key={v.track + v.g} track={v.track} g={v.g} />;
   if (v.name === "review") return <Review offer={!!v.offer} />;
   if (v.name === "library") return <Library track={v.track} />;
+  if (v.name === "unlock") return <Unlock />;
   if (v.name === "reader") return <Reader key={v.track + v.g} track={v.track} g={v.g} />;
   return null;
 }

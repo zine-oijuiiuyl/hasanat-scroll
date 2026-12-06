@@ -15,6 +15,7 @@ import { listenBack } from "./src/back";
 import { onNotificationTap } from "./src/notify";
 import { adhanFromNotification } from "./src/adhan";
 import AdhanBar from "./src/AdhanBar";
+import { initShop } from "./src/monetize";
 import Feed from "./src/Feed";
 import Hud from "./src/Hud";
 import Sheets from "./src/Sheets";
@@ -46,6 +47,8 @@ export default function App() {
     // Tapping the prayer notification plays the adhan (adhan.js); the saved settings are loaded first.
     let unTap = () => {};
     load().then(() => { schedulePrayer(); unTap = onNotificationTap(adhanFromNotification); });
+    // Ads and the $1 purchases, Android build only (monetize.js). After the saved progress, so the app opens first.
+    initShop().catch(() => {});
     const sub = AppState.addEventListener("change", st => {
       // "inactive" also fires for the location and notification permission pop-ups, which must not end the session.
       if (st === "active") { onForeground(); schedulePrayer(); resumeAmbient(); }

@@ -17,6 +17,8 @@ import { t, num, isRTL, getLang } from "./i18n";
 import { C, F, GOLD, SHEET_BG, tabSpace } from "./theme";
 import { target } from "./targets";
 import { fx, hapTick, buzz } from "./fx";
+import AdBanner from "./AdBanner";
+import { lessonLocked, shopVersion, subscribeShop } from "./monetize";
 import { Ico, IconText } from "./Icons";
 
 const TRACK_ICON = { q: "📖", h: "📜", d: "📿" };
@@ -155,6 +157,7 @@ const pathKey = () => {
 };
 export const LearnPath = memo(function LearnPath() {
   useSyncExternalStore(subscribe, pathKey);
+  useSyncExternalStore(subscribeShop, shopVersion);
   const [shown, setShown] = useState(G.page === "learn");
   useEffect(() => {
     if (shown) return;
@@ -207,6 +210,8 @@ function Path({ track }) {
   const onNode = useCallback((g, state) => {
     if (state === "lock") { buzz(); return showToast("🔒", t("locked")); }
     hapTick();
+    // Past the 7 free lessons, the Learn unlock ($1, paid once) is needed first (monetize.js).
+    if (lessonLocked(g)) return openView("unlock");
     openView("lesson", { track, g });
   }, [track]);
   return (
@@ -239,6 +244,7 @@ function Path({ track }) {
         <Chest open={progress >= set.to} onPress={() => { if (progress < set.to) { buzz(); showToast("🎁", t("chestLocked")); } }} />
         {after > 0 ? <IconText style={s.hint} size={13}>{"🔒 " + t("moreAfter")}</IconText> : null}
         {progress >= T.total ? <Text style={[s.hint, { color: C.gold1 }]}>{t("pathDone")}</Text> : null}
+        <AdBanner style={{ marginTop: 12 }} />
       </ScrollView>
     </Screen>
   );
