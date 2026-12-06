@@ -210,8 +210,8 @@ function Path({ track }) {
   const onNode = useCallback((g, state) => {
     if (state === "lock") { buzz(); return showToast("🔒", t("locked")); }
     hapTick();
-    // Past the 7 free lessons, the Learn unlock ($1, paid once) is needed first (monetize.js).
-    if (lessonLocked(g)) return openView("unlock");
+    // Past the 7 free lessons, Premium ($1.99, paid once) is needed first (monetize.js).
+    if (lessonLocked(g)) return openView("unlock", { learn: true });
     openView("lesson", { track, g });
   }, [track]);
   return (

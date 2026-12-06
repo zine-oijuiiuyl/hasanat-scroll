@@ -1,6 +1,6 @@
-// The web app stays free and ad-free: no ads, nothing to buy (monetize.js is the Android version).
+// The web app stays free and ad-free: no ads, no Premium to buy (monetize.js is the Android version).
 export const FREE_LESSONS = 7;
-const M = { native: false, sells: false, adsReady: false, owned: { no_ads: false, learn: false }, prices: {}, busy: false };
+const M = { native: false, sells: false, adsReady: false, owned: { premium: false }, price: "", busy: false };
 export const subscribeShop = () => () => {};
 export const shopVersion = () => 0;
 export const shop = () => M;

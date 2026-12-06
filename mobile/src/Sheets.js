@@ -311,20 +311,20 @@ export function Summary({ sm }) {
   );
 }
 
-// The two one-time $1 purchases (monetize.js): only where they can be bought (the Android build from Google Play).
+// Premium (monetize.js): one $1.99 purchase, only where it can be bought (the Android build from Google Play).
 export function Shop() {
   useSyncExternalStore(subscribeShop, shopVersion);
   const [msg, setMsg] = useState("");
   const M = shop();
   if (!M.sells && !hasPrivacyForm()) return null;
-  const price = k => t("oneTime", { p: M.prices[k] || "$1" });
-  const get = async k => { hapTick(); const r = await buy(k); setMsg(r === "ok" ? t(k === "no_ads" ? "adsOffDone" : "learnUnlockDone") : r === "cancel" ? "" : t("buyFail")); };
   return (
     <Panel>
-      <Label>{t("shopTitle")}</Label>
+      <Label>👑 {t("shopTitle")}</Label>
       {M.sells ? <>
-        {M.owned.no_ads ? <Text style={s.strong}>✓ {t("adsOffDone")}</Text> : <><Text style={[u.note, { textAlign: "left" }]}>{t("adsLine", { p: M.prices.no_ads || "$1" })}</Text><Btn primary title={t("adsOff") + " · " + price("no_ads")} onPress={() => get("no_ads")} testID="buyNoAds" /></>}
-        {M.owned.learn ? <Text style={s.strong}>✓ {t("learnUnlockDone")}</Text> : <Btn title={"📖 " + t("learnUnlock") + " · " + price("learn")} onPress={() => get("learn")} testID="buyLearn" />}
+        {M.owned.premium ? <Text style={s.strong}>✓ {t("premDone")}</Text> : <>
+          <Text style={[u.note, { textAlign: "left" }]}>{t("premLine")}</Text>
+          <Btn primary title={t("premBtn") + " · " + (M.price || "$1.99")} onPress={() => { hapTick(); openView("unlock"); }} testID="premium" />
+        </>}
         <Pressable onPress={async () => { const ok = await restore(); setMsg(t(ok ? "restoreOk" : "restoreNone")); }} testID="restoreBuy"><Text style={s.rateLater}>{t("restoreBuy")}</Text></Pressable>
       </> : null}
       {hasPrivacyForm() ? <Pressable onPress={openPrivacyForm}><Text style={s.rateLater}>{t("adPrivacy")}</Text></Pressable> : null}
@@ -333,24 +333,34 @@ export function Shop() {
   );
 }
 
-// Shown when someone who finished the 7 free lessons taps the next one (LearnScreens.js).
-function Unlock() {
+// One line of what Premium gives, on the Premium screen.
+const Perk = ({ e, k }) => <View style={[u.row, { gap: 12 }]}><Ico e={e} size={30} /><Text style={[s.strong, { flex: 1 }]}>{t(k)}</Text><Text style={[s.strong, { color: C.gold1 }]}>✓</Text></View>;
+
+// The Premium screen: from the settings, or when someone who finished the 7 free lessons taps the next one
+// (LearnScreens.js, { learn: true }). It lists what the buyer gets (Zine, 2026-12-06).
+function Unlock({ learn }) {
   useSyncExternalStore(subscribeShop, shopVersion);
   const [msg, setMsg] = useState("");
   const M = shop();
-  const p = M.prices.learn || "$1";
-  useEffect(() => { if (M.owned.learn) closeView(); }, [M.owned.learn]);
-  const get = async () => { hapTick(); const r = await buy("learn"); if (r === "error") setMsg(t("buyFail")); };
+  const p = M.price || "$1.99";
+  useEffect(() => { if (M.owned.premium) { toast("👑", t("premDone"), ""); closeView(); } }, [M.owned.premium]);
+  const get = async () => { hapTick(); const r = await buy(); if (r === "error") setMsg(t("buyFail")); };
   return (
     <Sheet actions={<>
       <Btn title={t("notNow")} onPress={closeView} testID="unlockLater" />
-      <Btn primary style={{ flex: 1 }} title={M.busy ? "…" : t("learnUnlock") + " · " + p} onPress={get} testID="unlockBuy" />
+      <Btn primary style={{ flex: 1 }} title={M.busy ? "…" : t("premBtn") + " · " + p} onPress={get} testID="unlockBuy" />
     </>}>
       <Hero>
-        <Ico e="📖" size={72} />
-        <Text style={[u.big, { fontSize: 26, textAlign: "center" }]}>{t("unlockT")}</Text>
-        <Cap>{t("unlockS", { p })}</Cap>
+        <Ico e="👑" size={72} />
+        <Text style={[u.big, { fontSize: 28, textAlign: "center" }]}>{t("premT")}</Text>
+        {learn ? <Cap>{t("unlockT")}</Cap> : null}
+        <Text style={[u.big, { fontSize: 40, color: C.gold1 }]}>{p}</Text>
+        <Cap>{t("premOnce")}</Cap>
       </Hero>
+      <Panel>
+        <Perk e="📖" k="premLearn" />
+        <Perk e="🚫" k="premAds" />
+      </Panel>
       {msg ? <Panel gold><Text style={[s.strong, { flex: 1 }]}>{msg}</Text></Panel> : null}
       <Pressable onPress={async () => { const ok = await restore(); if (!ok) setMsg(t("restoreNone")); }}><Text style={s.rateLater}>{t("restoreBuy")}</Text></Pressable>
     </Sheet>
@@ -722,7 +732,7 @@ export default function Sheets() {
   if (v.name === "lesson") return <Lesson key={v.track + v.g} track={v.track} g={v.g} />;
   if (v.name === "review") return <Review offer={!!v.offer} />;
   if (v.name === "library") return <Library track={v.track} />;
-  if (v.name === "unlock") return <Unlock />;
+  if (v.name === "unlock") return <Unlock learn={!!v.learn} />;
   if (v.name === "reader") return <Reader key={v.track + v.g} track={v.track} g={v.g} />;
   return null;
 }
