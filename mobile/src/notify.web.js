@@ -34,3 +34,7 @@ export async function askNotify() {
   return Notification.permission === "granted" ? "" : "prNoPerm";
 }
 export const onNotificationTap = () => () => {};
+
+// Exact alarms are an Android setting (notify.js).
+export const exactAlarmOk = async () => true;
+export const askExactAlarm = async () => true;

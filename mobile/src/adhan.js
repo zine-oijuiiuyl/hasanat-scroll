@@ -113,4 +113,19 @@ const UI = {
 };
 for (const [l, v] of Object.entries(UI)) if (T[l]) Object.assign(T[l].ui, v);
 
+// The button that lets Android ring the adhan exactly on time (notify.js askExactAlarm). My translations.
+const EXACT = {
+  en: ["Ring exactly on time", "Your phone may delay the adhan by a few minutes to save battery. Tap the button and allow \"Alarms & reminders\" for Hasanat Scroll."],
+  ar: ["الأذان في وقته تمامًا", "قد يؤخر هاتفك الأذان بضع دقائق لتوفير البطارية. اضغط الزر واسمح بـ\"المنبهات والتذكيرات\" لتطبيق Hasanat Scroll."],
+  fr: ["Sonner pile à l'heure", "Ton téléphone peut retarder l'adhan de quelques minutes pour économiser la batterie. Touche le bouton et autorise « Alarmes et rappels » pour Hasanat Scroll."],
+  es: ["Sonar a la hora exacta", "Tu teléfono puede retrasar el adhan unos minutos para ahorrar batería. Toca el botón y permite «Alarmas y recordatorios» para Hasanat Scroll."],
+  tr: ["Tam vaktinde çalsın", "Telefonun pil tasarrufu için ezanı birkaç dakika geciktirebilir. Düğmeye dokun ve Hasanat Scroll için \"Alarmlar ve hatırlatıcılar\" iznini ver."],
+  ur: ["بالکل وقت پر بجے", "آپ کا فون بیٹری بچانے کے لیے اذان کو چند منٹ مؤخر کر سکتا ہے۔ بٹن دبائیں اور Hasanat Scroll کے لیے \"الارمز اور یاد دہانیاں\" کی اجازت دیں۔"],
+  id: ["Berbunyi tepat waktu", "Ponselmu bisa menunda azan beberapa menit untuk menghemat baterai. Ketuk tombol dan izinkan \"Alarm & pengingat\" untuk Hasanat Scroll."],
+  bn: ["ঠিক সময়ে বাজুক", "ব্যাটারি বাঁচাতে তোমার ফোন আজান কয়েক মিনিট দেরিতে বাজাতে পারে। বোতামে চাপো এবং Hasanat Scroll-এর জন্য \"অ্যালার্ম ও রিমাইন্ডার\" অনুমতি দাও।"],
+  ru: ["Звучать точно вовремя", "Телефон может задерживать азан на несколько минут ради экономии батареи. Нажми кнопку и разреши «Будильники и напоминания» для Hasanat Scroll."],
+  de: ["Pünktlich klingeln", "Dein Handy kann den Adhan um einige Minuten verzögern, um Akku zu sparen. Tippe auf die Taste und erlaube „Wecker und Erinnerungen“ für Hasanat Scroll."],
+};
+for (const [l, [b, n]] of Object.entries(EXACT)) if (T[l]) Object.assign(T[l].ui, { adhanExact: b, adhanExactNote: n });
+
 export const adhanNote = () => t(Platform.OS === "android" ? "adhanNoteAnd" : Platform.OS === "web" ? "adhanNoteWeb" : "adhanNoteIos");

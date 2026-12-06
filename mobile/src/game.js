@@ -54,11 +54,15 @@ export const G = {
 };
 
 let saveTimer = 0;
+// Set when the phone couldn't read the saved progress at all (load): nothing is saved then, so a passing storage
+// error can't overwrite real progress with an empty one (2026-12-06).
+let readFailed = false;
 export const save = () => {
   clearTimeout(saveTimer);
+  if (readFailed) return;
   saveTimer = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(G.life)).catch(() => {}), 150);
 };
-export const saveNow = () => { clearTimeout(saveTimer); return AsyncStorage.setItem(KEY, JSON.stringify(G.life)).catch(() => {}); };
+export const saveNow = () => { clearTimeout(saveTimer); if (readFailed) return Promise.resolve(); return AsyncStorage.setItem(KEY, JSON.stringify(G.life)).catch(() => {}); };
 const syncFx = () => setFxSettings({ sound: G.life.sound, haptics: G.life.haptics, scrollSound: G.life.scrollSound || "dial", weatherSound: G.life.weatherSound !== false, volScroll: G.life.volScroll ?? 1, volWx: G.life.volWx ?? 1 });
 
 // ---------- Session ----------
@@ -457,7 +461,7 @@ export function pickBuddy(g) {
   maybeTour(1700);
 }
 export function swapBuddy() { G.life.gender = G.life.gender === "f" ? "m" : "f"; save(); changed(); }
-export function rate(n) { G.life.rating = n; save(); fx.up(); if (n >= 4) { fx.party(); emit("confetti", n === 5); } changed(); }
+export function rate(n, quiet) { G.life.rating = n; save(); fx.up(); if (n >= 4 && !quiet) { fx.party(); emit("confetti", n === 5); } changed(); }
 export function rateLater() { G.life.rateLater = Date.now(); save(); changed(); }
 export const askToRate = () => !G.life.rating && G.life.sessions >= 3 && Date.now() - (G.life.rateLater || 0) > 7 * 864e5;
 
@@ -472,6 +476,7 @@ export function toggleHeart(id) {
 
 // Back to zero. The buddy, language, sound choices and hearted cards stay, since those are settings, not progress.
 export function wipeEverything() {
+  readFailed = false;   // a deliberate fresh start may be saved
   const l = G.life;
   const keep = { mode: l.mode, gender: l.gender, lang: l.lang, sound: l.sound, haptics: l.haptics, scrollSound: l.scrollSound, weather: l.weather, weatherSound: l.weatherSound, recite: l.recite, muteWas: l.muteWas, volScroll: l.volScroll, volWx: l.volWx, volRecite: l.volRecite, feedBuddy: l.feedBuddy, tourDone: l.tourDone, tourSeen: l.tourSeen, rating: l.rating, prayer: l.prayer, tab: l.tab, hearts: l.hearts };
   G.life = Object.assign(fresh(), keep);
@@ -493,6 +498,7 @@ export function backupText() {
 export function restoreText(text) {
   const r = parseBackup(text, fresh, lifeOpts());
   if (!r.ok) { toast("⚠️", t("badFile"), ""); return false; }
+  readFailed = false;   // a restored backup is the person's choice and may be saved
   G.life = r.life;
   if (G.life.gender && G.life.tourDone === undefined) G.life.tourDone = true;
   G.buddyMood = "happy";
@@ -597,8 +603,11 @@ export function onForeground() {
 }
 
 export async function load() {
+  let raw = null;
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    // One retry: a storage read can fail once while the phone is busy.
+    try { raw = await AsyncStorage.getItem(KEY); }
+    catch (e) { await new Promise(r => setTimeout(r, 300)); raw = await AsyncStorage.getItem(KEY); }
     if (raw) {
       try { G.life = cleanLife(JSON.parse(raw)); }
       catch (e) {
@@ -607,9 +616,11 @@ export async function load() {
         G.life = fresh();
       }
     }
-  } catch (e) { G.life = fresh(); }
+  } catch (e) { G.life = fresh(); readFailed = true; }
   try { prepare(); } catch (e) {
-    // Saved progress the app can't use must never keep it from opening: start again from the defaults.
+    // Saved progress the app can't use must never keep it from opening: start again from the defaults,
+    // keeping the old copy aside like unreadable progress.
+    if (raw) AsyncStorage.setItem(KEY + ".unreadable", raw).catch(() => {});
     G.life = fresh();
     try { prepare(); } catch (e2) { G.S = G.S || newSession(); }
   }

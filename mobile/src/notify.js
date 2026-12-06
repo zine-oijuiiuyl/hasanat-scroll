@@ -64,6 +64,18 @@ export async function askNotify() {
   return p.granted ? "" : "prNoPerm";
 }
 
+// Android 12+ may hold back a scheduled notification for some minutes to save battery unless the app may set
+// exact alarms (on Android 14+ that is off until the person allows it in the phone's settings). Without it the
+// adhan can ring late, so the prayer screen offers a button to allow it (2026-12-06).
+export async function exactAlarmOk() {
+  if (Platform.OS !== "android") return true;
+  try { return (await Notifications.getExactAlarmPermissionsAsync()).granted; } catch (e) { return true; }
+}
+export async function askExactAlarm() {
+  if (Platform.OS !== "android") return true;
+  try { return (await Notifications.requestExactAlarmPermissionsAsync()).granted; } catch (e) { return false; }
+}
+
 // Tapping a notification (also the one that opened the app).
 export function onNotificationTap(fn) {
   Notifications.getLastNotificationResponseAsync().then(r => {

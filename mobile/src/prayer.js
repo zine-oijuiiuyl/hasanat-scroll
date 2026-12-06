@@ -38,6 +38,7 @@ export function nextPrayer(pr) {
 }
 
 // iOS keeps at most 64 pending notifications, so this books the next few days and is redone on every open.
+// Android has no such limit, so it books two weeks: the adhan keeps ringing even if the app isn't opened for a while.
 // On the iPhone (Expo Go) the notification can't ring with the adhan, so it says to tap it (adhan.js).
 // With the adhan on, a notification at the prayer time itself rings with the adhan (adhan.js), next to the
 // reminder some minutes before when one is set; both stay under that limit (5 days x 5 prayers x 2).
@@ -49,7 +50,7 @@ export async function schedulePrayer() {
     const adhan = adhanOn(pr);
     if (!pr || (!pr.remind && !adhan)) return;
     const voice = voiceOf(pr), now = Date.now();
-    for (let off = 0; off < 5; off++) {
+    for (let off = 0, days = Platform.OS === "android" ? 14 : 5; off < days; off++) {
       const day = prayerDay(new Date(now + off * 864e5), pr);
       if (!day) return;
       for (const i of [0, 2, 3, 4, 5]) {
@@ -117,4 +118,4 @@ export function setPrayerOn(k, v) {
   pr.on = { ...pr.on, [k]: v }; save(); changed(); schedulePrayer();
 }
 export { toast };
-export { WEB_NOTE } from "./notify";
+export { WEB_NOTE, exactAlarmOk, askExactAlarm } from "./notify";
