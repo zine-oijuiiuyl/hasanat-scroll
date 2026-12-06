@@ -77,6 +77,7 @@ function usePart(card, P) {
   return [part, fade];
 }
 
+
 // `wx` (the weather setting) and `calm` are props only so that a card already on screen redraws when the mode or
 // the weather changes; the card is memoised and would otherwise keep its old look until it scrolled away.
 const Card = memo(function Card({ card, height, lang, rep, insetTop, insetBottom, wx, calm }) {
@@ -97,6 +98,8 @@ const Card = memo(function Card({ card, height, lang, rep, insetTop, insetBottom
   const colors = gold ? ["#3D2A00", "#8A6110"] : PALETTES[d.pal % PALETTES.length];
   // What the card shows now: the whole text, or for a passage the current part with its verses' words around it.
   let words, from = 0, trText = d.tr, meanText = meaning(d), src = sourceText(d);
+  // The 99 Names: in Arabic the name is its own meaning, so no line under it.
+  if (d.kind === "name" && lang === "ar") meanText = "";
   if (P) {
     const [a, b] = P.p[Math.min(part, P.p.length - 1)];
     from = a;
@@ -201,8 +204,8 @@ export default function Feed({ version, lang }) {
           bounces={false}
         />
       )}
-      {height > 0 ? <FixedHeart bottom={tabSpace(insets) + 44} /> : null}
-      {height > 0 ? <MuteButton bottom={tabSpace(insets) + 44} /> : null}
+      {height > 0 ? <FixedHeart bottom={tabSpace(insets) + 14} /> : null}
+      {height > 0 ? <MuteButton bottom={tabSpace(insets) + 14} /> : null}
     </View>
   );
 }

@@ -1,33 +1,37 @@
 // Full-screen sheets: session summary, progress and settings, the sins counter, prayer times and the Qibla.
 import { stopRecite, setReciteVolume } from "./recite";
 import Slider from "@react-native-community/slider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Sharing from "expo-sharing";
+import * as StoreReview from "expo-store-review";
 import * as DocumentPicker from "expo-document-picker";
 import { MAX_BACKUP } from "./safe";
 import { File, Paths } from "expo-file-system";
 import { BY_ID, STAGES, BADGES, levelFor, levelProgress, stageProgress, threshold, PR_NAMES, PR_METHODS, prayerDay, T } from "./web-data";
 import {
   G, closeView, keepScrolling, resetSession, openView, openCinematic, tabOf, lifeTaps, stageNow, sTaps, askToRate, rate, rateLater,
-  setSetting, swapBuddy, startTour, isCalm, isLearn, setMode, countNow, countToday, countAll, dayKey, wipeEverything, backupText, restoreText, digits, startDebt, removeDebt,
+  setSetting, swapBuddy, toast, startTour, isCalm, isLearn, setMode, countNow, countToday, countAll, dayKey, wipeEverything, backupText, restoreText, digits, startDebt, removeDebt,
 } from "./game";
-import { t, levelTitle, stageName, badgeText, num, getLang } from "./i18n";
+import { t, levelTitle, stageName, badgeText, num, getLang, PRIVACY_URL } from "./i18n";
 import { BuddyArt } from "./Buddy";
 import { Panel, Label, Cap, Bar, Tile, Tiles, Btn, Toggle, Choice, LangPicker, s as u } from "./ui";
 import { C, F, GOLD, SHEET_BG } from "./theme";
 import { fx, hapTick, scrollSound, setFxSettings } from "./fx";
 import { target, setScroller } from "./targets";
 import { Lesson, Review, Library, Reader } from "./LearnScreens";
-import { WEB_NOTE, askLocation, hhmm, nextPrayer, pName, setPrayerOn, setReminders, updatePrayer } from "./prayer";
+import { WEB_NOTE, askExactAlarm, exactAlarmOk, askLocation, hhmm, nextPrayer, pName, setAdhan, setPrayerOn, setReminders, updatePrayer, schedulePrayer } from "./prayer";
+import { VOICES, adhanNote, adhanOn, playAdhan, stopAdhan, voiceOf } from "./adhan";
 import { QiblaCompass } from "./Qibla";
 import { SheetMiner } from "./Rock";
 import { HeartedPanel } from "./Hearts";
 import { WEATHERS } from "./Weather";
 import { Ico, IconText } from "./Icons";
-import { supportLink } from "./support";
+import AdBanner from "./AdBanner";
+import { buy, hasPrivacyForm, maybeInterstitial, openPrivacyForm, restore, shop, shopVersion, subscribeShop } from "./monetize";
+import "./shop-i18n";
 
 // The liquid bubble scroll sound (Zine, 2026-10-28). Translations are mine, like the rest of the app's strings.
 const BUBBLE = { en: "Bubble", ar: "فقاعة", fr: "Bulle", es: "Burbuja", tr: "Baloncuk", ur: "بلبلہ", id: "Gelembung", bn: "বুদবুদ", ru: "Пузырёк", de: "Blase" };
@@ -133,7 +137,7 @@ for (const [l, v] of Object.entries(HIST)) if (T[l]) Object.assign(T[l].ui, v);
 const WX_SOUND = { en: "Weather sounds", ar: "أصوات الطقس", fr: "Sons de la météo", es: "Sonidos del clima", tr: "Hava sesleri", ur: "موسم کی آوازیں", id: "Suara cuaca", bn: "আবহাওয়ার শব্দ", ru: "Звуки погоды", de: "Wettergeräusche" };
 for (const [l, v] of Object.entries(WX_SOUND)) if (T[l]) T[l].ui.wxSound = v;
 
-const TAB_ORDER = [["dhikr", "tabDhikr"], ["dua", "tabDua"], ["quran", "tabQuran"], ["muh", "tabHadith"]];
+const TAB_ORDER = [["dhikr", "tabDhikr"], ["dua", "tabDua"], ["quran", "tabQuran"], ["muh", "tabHadith"], ["names", "tabNames"]];
 const fmtTime = ms => { const x = Math.round(ms / 1000); return x >= 60 ? `${Math.floor(x / 60)}m ${x % 60}s` : `${x}s`; };
 
 // When one sheet replaces another (progress and prayer times, say), the new one appears at once;
@@ -189,8 +193,26 @@ function BadgeGrid({ list, have }) {
   );
 }
 
+// On Android the rating goes to Google Play's own review pop-up (2026-12-06): Google doesn't allow asking for
+// stars first and sending only happy people on, so it is one button for everyone. Elsewhere the stars stay.
+async function playReview() {
+  try {
+    if (await StoreReview.hasAction()) await StoreReview.requestReview();
+    else Linking.openURL("https://play.google.com/store/apps/details?id=app.hasanatscroll.mobile").catch(() => {});
+  } catch (e) {}
+  rate(5, true);
+}
+
 function Rate({ ask, later }) {
   const cur = G.life.rating || 0;
+  if (Platform.OS === "android") return (
+    <Panel style={{ alignItems: "center" }}>
+      <Label>{t("rateTitle")}</Label>
+      <Btn title={"★ " + t("rateTitle")} onPress={playReview} testID="rate" />
+      {cur ? <Text style={s.rateMsg}>{t("rateThanks")}</Text> : null}
+      {later && !cur ? <Pressable onPress={rateLater}><Text style={s.rateLater}>{t("rateLater")}</Text></Pressable> : null}
+    </Panel>
+  );
   return (
     <Panel style={{ alignItems: "center" }}>
       <Label>{t("rateTitle")}</Label>
@@ -231,8 +253,8 @@ export function Summary({ sm }) {
   const evolved = sm.stageEnd > sm.stageStart;
   return (
     <Sheet bg={GREY_BG} actions={<>
-      <Btn title={t("reset")} onPress={() => { hapTick(); resetSession(); }} testID="reset" />
-      <Btn title={t("again")} primary style={{ flex: 1 }} onPress={() => keepScrolling(sm)} testID="again" />
+      <Btn title={t("reset")} onPress={() => { hapTick(); resetSession(); maybeInterstitial(!!G.adhan); }} testID="reset" />
+      <Btn title={t("again")} primary style={{ flex: 1 }} onPress={() => { keepScrolling(sm); maybeInterstitial(!!G.adhan); }} testID="again" />
     </>}>
       <Hero>
         <Text style={u.arh}>{sm.taps ? "مَا شَاءَ ٱللَّٰهُ" : "بِسْمِ ٱللَّٰهِ"}</Text>
@@ -247,6 +269,7 @@ export function Summary({ sm }) {
         <Tile icon="✦" v={num(L.said)} k={t("allPts")} /><Tile icon="⏱" v={fmtTime(sm.end - sm.start)} k={t("time")} />
         <Tile icon="⭐" v={sm.golden} k={t("goldenTile")} /><Tile icon="📅" v={L.streak} k={t("streak")} /><Tile icon="📿" v={rows.length} k={t("types")} />
       </Tiles>
+      <AdBanner />
       {L.debt ? (
         <Panel>
           <Label>⚖️ {t("debtTitle")}</Label>
@@ -282,28 +305,65 @@ export function Summary({ sm }) {
       <Label>{t("histTitle")}</Label>
       <HistoryBody now={sm.taps} />
       {askToRate() ? <Rate ask later /> : null}
-      <Support />
       <Panel><LangPicker /></Panel>
       <Text style={u.note}>{t("disclaimer")}</Text>
     </Sheet>
   );
 }
 
-// A quiet, optional donation link (src/support.js). Never pops up on its own.
-function Support() {
-  const [soon, setSoon] = useState(false);
-  const open = () => {
-    const url = supportLink();
-    if (url) Linking.openURL(url).catch(() => {});
-    else setSoon(true);
-  };
+// Premium (monetize.js): one $1.99 purchase, only where it can be bought (the Android build from Google Play).
+export function Shop() {
+  useSyncExternalStore(subscribeShop, shopVersion);
+  const [msg, setMsg] = useState("");
+  const M = shop();
+  if (!M.sells && !hasPrivacyForm()) return null;
   return (
     <Panel>
-      <Label>{t("supTitle")}</Label>
-      <Text style={[u.note, { textAlign: "left" }]}>{t("supLine")}</Text>
-      <Btn title={t("supBtn")} onPress={open} testID="support" />
-      {soon ? <Text style={s.faint}>{t("supSoon")}</Text> : null}
+      <Label>👑 {t("shopTitle")}</Label>
+      {M.sells ? <>
+        {M.owned.premium ? <Text style={s.strong}>✓ {t("premDone")}</Text> : <>
+          <Text style={[u.note, { textAlign: "left" }]}>{t("premLine")}</Text>
+          <Btn primary title={t("premBtn") + " · " + (M.price || "$1.99")} onPress={() => { hapTick(); openView("unlock"); }} testID="premium" />
+        </>}
+        <Pressable onPress={async () => { const ok = await restore(); setMsg(t(ok ? "restoreOk" : "restoreNone")); }} testID="restoreBuy"><Text style={s.rateLater}>{t("restoreBuy")}</Text></Pressable>
+      </> : null}
+      {hasPrivacyForm() ? <Pressable onPress={openPrivacyForm}><Text style={s.rateLater}>{t("adPrivacy")}</Text></Pressable> : null}
+      {msg ? <Text style={s.faint}>{msg}</Text> : null}
     </Panel>
+  );
+}
+
+// One line of what Premium gives, on the Premium screen.
+const Perk = ({ e, k }) => <View style={[u.row, { gap: 12 }]}><Ico e={e} size={30} /><Text style={[s.strong, { flex: 1 }]}>{t(k)}</Text><Text style={[s.strong, { color: C.gold1 }]}>✓</Text></View>;
+
+// The Premium screen: from the settings, or when someone who finished the 7 free lessons taps the next one
+// (LearnScreens.js, { learn: true }). It lists what the buyer gets (Zine, 2026-12-06).
+function Unlock({ learn }) {
+  useSyncExternalStore(subscribeShop, shopVersion);
+  const [msg, setMsg] = useState("");
+  const M = shop();
+  const p = M.price || "$1.99";
+  useEffect(() => { if (M.owned.premium) { toast("👑", t("premDone"), ""); closeView(); } }, [M.owned.premium]);
+  const get = async () => { hapTick(); const r = await buy(); if (r === "error") setMsg(t("buyFail")); };
+  return (
+    <Sheet actions={<>
+      <Btn title={t("notNow")} onPress={closeView} testID="unlockLater" />
+      <Btn primary style={{ flex: 1 }} title={M.busy ? "…" : t("premBtn") + " · " + p} onPress={get} testID="unlockBuy" />
+    </>}>
+      <Hero>
+        <Ico e="👑" size={72} />
+        <Text style={[u.big, { fontSize: 28, textAlign: "center" }]}>{t("premT")}</Text>
+        {learn ? <Cap>{t("unlockT")}</Cap> : null}
+        <Text style={[u.big, { fontSize: 40, color: C.gold1 }]}>{p}</Text>
+        <Cap>{t("premOnce")}</Cap>
+      </Hero>
+      <Panel>
+        <Perk e="📖" k="premLearn" />
+        <Perk e="🚫" k="premAds" />
+      </Panel>
+      {msg ? <Panel gold><Text style={[s.strong, { flex: 1 }]}>{msg}</Text></Panel> : null}
+      <Pressable onPress={async () => { const ok = await restore(); if (!ok) setMsg(t("restoreNone")); }}><Text style={s.rateLater}>{t("restoreBuy")}</Text></Pressable>
+    </Sheet>
   );
 }
 
@@ -497,6 +557,8 @@ export function Progress() {
       <Panel>
         {calm ? <Label>{t("settings")}</Label> : null}
         <Btn title={"🕌 " + t("prTitle")} onPress={() => openView("prayer")} testID="prayerOpen" />
+        {/* The adhan switch is here too once prayer times are set up (Zine wanted it in the settings). */}
+        {L.prayer ? <Toggle label={t("adhan")} value={adhanOn(L.prayer)} onChange={async v => { if (!v) stopAdhan(); const m = await setAdhan(v); if (m) toast("🕌", m); }} /> : null}
         <Btn title={"🧭 " + t("qbTitle")} onPress={() => openView("qibla")} testID="qiblaOpen" />
         <Btn title={"⚖️ " + (L.debt ? t("debtNew") : t("debtTitle"))} onPress={() => openView("debt")} />
         <LangPicker />
@@ -527,9 +589,12 @@ export function Progress() {
         <Btn title={sure ? t("wipeSure") : t("wipe")} danger={!sure} style={sure && { backgroundColor: "#a33a2c" }} onPress={() => { if (!sure) setSure(true); else { setSure(false); wipeEverything(); } }} />
         {calm ? null : <Btn title={L.gender === "f" ? t("swapBoy") : t("swapGirl")} onPress={swapBuddy} />}
       </Panel>
+      <AdBanner />
+      <Shop />
       {/* Rating sits last in every mode (Zine, 2026-10-29). */}
       <Rate />
-      <Text style={u.note}>{t("disclaimer")}{"\n"}Recitation: Mishary Alafasy (everyayah.com). Word timings: quran-align by Charles Parker, CC BY 4.0. Verse meanings: QuranEnc.com. Transliteration: Tanzil.net. Hadith texts: hadith-api by fawazahmed0. Dhikr and duas read by Hamad Al-Duraihim (Hisn al-Muslim recordings, via Adhkar-json by rn0x). Meadow sound: gluckose and kvgarlic (freesound.org, CC0).{"\n"}{Platform.OS === "web" ? "Web v42" : "Expo v1"}</Text>
+      <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} testID="privacy"><Text style={s.rateLater}>{t("privacy")}</Text></Pressable>
+      <Text style={u.note}>{t("disclaimer")}{"\n"}Recitation: Mishary Alafasy (everyayah.com). Word timings: quran-align by Charles Parker, CC BY 4.0. Verse meanings: QuranEnc.com. Transliteration: Tanzil.net. Hadith texts: hadith-api by fawazahmed0. Dhikr and duas read by Hamad Al-Duraihim (Hisn al-Muslim recordings, via Adhkar-json by rn0x). Meadow sound: gluckose and kvgarlic (freesound.org, CC0). Adhan: Seyfula Islam and ejaz215 (CC BY 3.0), Adam-synagda (CC0), via Wikimedia Commons.{"\n"}{Platform.OS === "web" ? "Web v42" : Platform.OS === "android" ? "Android v2" : "Expo v2"}</Text>
     </Sheet>
   );
 }
@@ -595,17 +660,43 @@ export function Prayer() {
           <Choice label={t("prMethod")} value={pr.method} options={Object.entries(PR_METHODS).map(([k, m]) => [k, m.n])} onChange={v => updatePrayer({ method: v })} />
           <Toggle label={t("prHanafi")} value={pr.hanafi} onChange={v => updatePrayer({ hanafi: v })} />
         </Panel>
+        <AdhanPanel pr={pr} setMsg={setMsg} />
         <Panel>
           <Toggle label={t("prRem")} value={pr.remind} onChange={async v => setMsg(await setReminders(v))} />
           {pr.remind ? <>
             <Choice label={t("prBefore")} value={pr.before || 0} options={[0, 5, 10, 15, 30].map(n => [n, n ? t("prMin", { n }) : t("prOnTime")])} onChange={v => updatePrayer({ before: v })} />
-            {[0, 2, 3, 4, 5].map(i => <Toggle key={i} label={pName(PR_NAMES[i])} value={pr.on[PR_NAMES[i]] !== false} onChange={v => setPrayerOn(PR_NAMES[i], v)} />)}
             {WEB_NOTE ? <Text style={s.faint}>{t("prNote")}</Text> : null}
           </> : null}
+          {/* Which prayers get the reminder and the adhan. */}
+          {pr.remind || adhanOn(pr) ? [0, 2, 3, 4, 5].map(i => <Toggle key={i} label={pName(PR_NAMES[i])} value={pr.on[PR_NAMES[i]] !== false} onChange={v => setPrayerOn(PR_NAMES[i], v)} />) : null}
         </Panel>
       </> : null}
       <Text style={u.note}>{t("prDisc")}</Text>
     </Sheet>
+  );
+}
+
+// The adhan at prayer time (adhan.js): on/off, the voice, and a button to hear it first.
+function AdhanPanel({ pr, setMsg }) {
+  const on = adhanOn(pr), voice = voiceOf(pr);
+  const hearing = !!G.adhan && !G.adhan.k;
+  const label = { makkah: t("adhanMakkah"), madinah: t("adhanMadinah"), melodic: t("adhanMelodic") };
+  // Android only: whether the phone lets the adhan ring exactly on time (notify.js).
+  const [exact, setExact] = useState(true);
+  useEffect(() => { let live = true; exactAlarmOk().then(v => live && setExact(v)); return () => { live = false; }; }, [on]);
+  const allowExact = async () => { const ok = await askExactAlarm(); setExact(ok); if (ok) schedulePrayer(); };
+  return (
+    <Panel>
+      <Toggle label={t("adhan")} value={on} onChange={async v => { if (!v) stopAdhan(); setMsg(await setAdhan(v)); }} />
+      {on ? <>
+        <Choice label={t("adhanVoice")} value={voice} options={Object.keys(VOICES).map(k => [k, label[k]])}
+          onChange={v => { updatePrayer({ adhanVoice: v }); if (G.adhan && !G.adhan.k) playAdhan(null, v); }} />
+        <Btn title={hearing ? t("adhanStop") : "🔊 " + t("adhanListen")} onPress={() => (hearing ? stopAdhan() : playAdhan(null, voice))} testID="adhanListen" />
+        <Text style={s.faint}>{adhanNote()}</Text>
+        {exact ? null : <><Btn primary title={"⏰ " + t("adhanExact")} onPress={allowExact} testID="adhanExact" /><Text style={s.faint}>{t("adhanExactNote")}</Text></>}
+      </> : null}
+      <Text style={s.faint}>{t("adhanCredit")}</Text>
+    </Panel>
   );
 }
 
@@ -641,6 +732,7 @@ export default function Sheets() {
   if (v.name === "lesson") return <Lesson key={v.track + v.g} track={v.track} g={v.g} />;
   if (v.name === "review") return <Review offer={!!v.offer} />;
   if (v.name === "library") return <Library track={v.track} />;
+  if (v.name === "unlock") return <Unlock learn={!!v.learn} />;
   if (v.name === "reader") return <Reader key={v.track + v.g} track={v.track} g={v.g} />;
   return null;
 }
