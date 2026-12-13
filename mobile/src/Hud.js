@@ -1,12 +1,11 @@
-// The top bar: tabs, level, points, Done, the sins counter, the combo and toasts.
+// The top bar: tabs, Settings, points, Done, the sins counter, the combo and toasts.
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { levelFor, levelProgress } from "./web-data";
-import { G, on, sTaps, lifeTaps, stageNow, switchTab, finish, openView, isCalm } from "./game";
+import { levelFor } from "./web-data";
+import { G, on, sTaps, lifeTaps, switchTab, finish, openView, isCalm } from "./game";
 import { t, levelTitle, num } from "./i18n";
-import { BuddyArt } from "./Buddy";
 import { C, F, GOLD } from "./theme";
 import { hapTick } from "./fx";
 import { target } from "./targets";
@@ -68,7 +67,6 @@ export default function Hud() {
   const insets = useSafeAreaInsets();
   const scale = useBump("bump");
   const p = lifeTaps(), lv = levelFor(p);
-  const L = G.life;
   return (
     <View pointerEvents="box-none" style={[s.hud, { paddingTop: insets.top + 6 }]}>
       <View ref={target("tabs")} style={s.tabs}>
@@ -78,49 +76,37 @@ export default function Hud() {
           </Pressable>
         ))}
       </View>
-      {isCalm() ? (
-        // Calm: no level, points or Done, only a way to the settings.
-        <View style={s.bar}>
-          <View style={{ width: 96 }}>
-            <Pressable ref={target("settings")} testID="settings" onPress={() => { hapTick(); openView("progress"); }} style={[s.done, { alignSelf: "flex-start" }]}>
-              <Text style={s.doneT}>{t("settings")}</Text>
-            </Pressable>
-          </View>
-          {/* Just a count: tapping it does nothing, history is behind Done (Zine, 2026-10-30). */}
+      {/* Settings sits top left in every mode; the level bar lives under the buddy at the bottom (Zine, 2026-12-13). */}
+      <View style={s.bar}>
+        <View style={s.side}>
+          <Pressable ref={target("settings")} testID="settings" onPress={() => { hapTick(); openView("progress"); }} style={[s.done, { alignSelf: "flex-start" }]}>
+            <Text style={s.doneT} numberOfLines={1}>{t("settings")}</Text>
+          </Pressable>
+        </View>
+        {isCalm() ? (
+          // Calm: just a count, no level or points. Tapping it does nothing, history is behind Done (Zine, 2026-10-30).
           <View testID="count" style={[s.score, { flexDirection: "row", justifyContent: "center", gap: 6 }]}>
             <Ico e="📿" size={22} />
             <Text style={s.pts}>{num(sTaps())}</Text>
           </View>
-          <View style={{ width: 96, alignItems: "flex-end" }}>
-            <Pressable ref={target("done")} testID="done" onPress={() => { hapTick(); openView("summary", { sm: finish() }); }} style={s.done}>
-              <Text style={s.doneT}>{t("done")}</Text>
-            </Pressable>
+        ) : (
+          // Just the score: tapping it does nothing, history is behind Done (Zine, 2026-10-30).
+          <View testID="pts" style={{ flex: 1 }}>
+            <Animated.View ref={target("pts")} style={[s.score, { transform: [{ scale }] }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={s.star}>✦</Text>
+                <Text style={s.pts}>{num(sTaps())}</Text>
+              </View>
+              <Text style={s.sub}>{t("pointsSub", { t: levelTitle(lv) })}</Text>
+            </Animated.View>
           </View>
-        </View>
-      ) : <View style={s.bar}>
-        <Pressable ref={target("lvl")} testID="level" onPress={() => { hapTick(); openView("progress"); }} style={s.lvl}>
-          <View style={{ width: 76, height: 41 }}>{L.gender ? <BuddyArt gender={L.gender} stage={stageNow()} mood={G.buddyMood} crop width={76} height={41} /> : null}</View>
-          <View style={s.lvbar}>
-            <LinearGradient colors={GOLD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.lvFill, { width: `${levelProgress(p) * 100}%` }]} />
-            <Text style={s.lvNum}>{t("lv", { n: lv })}</Text>
-          </View>
-        </Pressable>
-        {/* Just the score: tapping it does nothing, history is behind Done (Zine, 2026-10-30). */}
-        <View testID="pts" style={{ flex: 1 }}>
-        <Animated.View ref={target("pts")} style={[s.score, { transform: [{ scale }] }]}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={s.star}>✦</Text>
-            <Text style={s.pts}>{num(sTaps())}</Text>
-          </View>
-          <Text style={s.sub}>{t("pointsSub", { t: levelTitle(lv) })}</Text>
-        </Animated.View>
-        </View>
-        <View style={{ width: 76, alignItems: "flex-end" }}>
+        )}
+        <View style={[s.side, { alignItems: "flex-end" }]}>
           <Pressable ref={target("done")} testID="done" onPress={() => { hapTick(); openView("summary", { sm: finish() }); }} style={s.done}>
             <Text style={s.doneT}>{t("done")}</Text>
           </Pressable>
         </View>
-      </View>}
+      </View>
       <Debt />
       <Toast />
     </View>
@@ -134,10 +120,7 @@ const s = StyleSheet.create({
   tabOn: { borderBottomColor: C.gold1 },
   tabT: { fontSize: 14, fontFamily: F.heavy, color: "rgba(244,239,226,0.55)", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   bar: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  lvl: { width: 76, alignItems: "center", gap: 3 },
-  lvbar: { width: 62, height: 14, borderRadius: 999, backgroundColor: "rgba(244,239,226,0.18)", overflow: "hidden", justifyContent: "center" },
-  lvFill: { position: "absolute", top: 0, bottom: 0, left: 0, opacity: 0.85 },
-  lvNum: { textAlign: "center", fontSize: 10, fontFamily: F.heavy, color: C.ink, letterSpacing: 0.4, textShadowColor: "rgba(0,0,0,0.55)", textShadowRadius: 2, textShadowOffset: { width: 0, height: 1 } },
+  side: { width: 96 },
   score: { alignItems: "center", flex: 1 },
   star: { fontSize: 22, color: C.gold2 },
   pts: { fontSize: 36, fontFamily: F.heavy, color: C.ink, fontVariant: ["tabular-nums"] },
