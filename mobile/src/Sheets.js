@@ -6,13 +6,12 @@ import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet,
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Sharing from "expo-sharing";
-import * as StoreReview from "expo-store-review";
 import * as DocumentPicker from "expo-document-picker";
 import { MAX_BACKUP } from "./safe";
 import { File, Paths } from "expo-file-system";
 import { BY_ID, STAGES, BADGES, levelFor, levelProgress, stageProgress, threshold, PR_NAMES, PR_METHODS, prayerDay, T } from "./web-data";
 import {
-  G, closeView, keepScrolling, resetSession, openView, openCinematic, tabOf, lifeTaps, stageNow, sTaps, askToRate, rate, rateLater,
+  G, closeView, keepScrolling, resetSession, openView, openCinematic, tabOf, lifeTaps, stageNow, sTaps,
   setSetting, swapBuddy, toast, startTour, isCalm, isLearn, setMode, countNow, countToday, countAll, dayKey, wipeEverything, backupText, restoreText, digits, startDebt, removeDebt,
 } from "./game";
 import { t, levelTitle, stageName, badgeText, num, getLang, PRIVACY_URL } from "./i18n";
@@ -194,43 +193,6 @@ function BadgeGrid({ list, have }) {
   );
 }
 
-// On Android the rating goes to Google Play's own review pop-up (2026-12-06): Google doesn't allow asking for
-// stars first and sending only happy people on, so it is one button for everyone. Elsewhere the stars stay.
-async function playReview() {
-  try {
-    if (await StoreReview.hasAction()) await StoreReview.requestReview();
-    else Linking.openURL("https://play.google.com/store/apps/details?id=app.hasanatscroll.mobile").catch(() => {});
-  } catch (e) {}
-  rate(5, true);
-}
-
-function Rate({ ask, later }) {
-  const cur = G.life.rating || 0;
-  if (Platform.OS === "android") return (
-    <Panel style={{ alignItems: "center" }}>
-      <Label>{t("rateTitle")}</Label>
-      <Btn title={"★ " + t("rateTitle")} onPress={playReview} testID="rate" />
-      {cur ? <Text style={s.rateMsg}>{t("rateThanks")}</Text> : null}
-      {later && !cur ? <Pressable onPress={rateLater}><Text style={s.rateLater}>{t("rateLater")}</Text></Pressable> : null}
-    </Panel>
-  );
-  return (
-    <Panel style={{ alignItems: "center" }}>
-      <Label>{t("rateTitle")}</Label>
-      {ask && !cur ? <Text style={s.rateAsk}>{t("rateAsk")}</Text> : null}
-      <View style={{ flexDirection: "row", gap: 6, direction: "ltr" }}>
-        {[1, 2, 3, 4, 5].map(n => (
-          <Pressable key={n} onPress={() => rate(n)} hitSlop={4}>
-            <Text style={[s.star, n <= cur && s.starOn]}>★</Text>
-          </Pressable>
-        ))}
-      </View>
-      {cur ? <Text style={s.rateMsg}>{t("rateThanks")}</Text> : null}
-      {later && !cur ? <Pressable onPress={rateLater}><Text style={s.rateLater}>{t("rateLater")}</Text></Pressable> : null}
-    </Panel>
-  );
-}
-
 function CountUp({ to, evolved }) {
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -306,7 +268,6 @@ export function Summary({ sm }) {
       </Panel>
       <Label>{t("histTitle")}</Label>
       <HistoryBody now={sm.taps} />
-      {askToRate() ? <Rate ask later /> : null}
       <Panel><LangPicker /></Panel>
       <Text style={u.note}>{t("disclaimer")}</Text>
     </Sheet>
@@ -594,8 +555,6 @@ export function Progress() {
       </Panel>
       <AdBanner />
       <Shop />
-      {/* Rating sits last in every mode (Zine, 2026-10-29). */}
-      <Rate />
       <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} testID="privacy"><Text style={s.rateLater}>{t("privacy")}</Text></Pressable>
       <Text style={u.note}>{t("disclaimer")}{"\n"}Recitation: Mishary Alafasy (everyayah.com). Word timings: quran-align by Charles Parker, CC BY 4.0. Verse meanings: QuranEnc.com. Transliteration: Tanzil.net. Hadith texts: hadith-api by fawazahmed0. Dhikr and duas read by Hamad Al-Duraihim (Hisn al-Muslim recordings, via Adhkar-json by rn0x). Meadow sound: gluckose and kvgarlic (freesound.org, CC0). Adhan: Seyfula Islam and ejaz215 (CC BY 3.0), Adam-synagda (CC0), via Wikimedia Commons.{"\n"}{Platform.OS === "web" ? "Web v42" : Platform.OS === "android" ? "Android v2" : "Expo v2"}</Text>
     </Sheet>

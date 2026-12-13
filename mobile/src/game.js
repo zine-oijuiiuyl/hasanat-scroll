@@ -462,9 +462,6 @@ export function pickBuddy(g) {
   maybeTour(1700);
 }
 export function swapBuddy() { G.life.gender = G.life.gender === "f" ? "m" : "f"; save(); changed(); }
-export function rate(n, quiet) { G.life.rating = n; save(); fx.up(); if (n >= 4 && !quiet) { fx.party(); emit("confetti", n === 5); } changed(); }
-export function rateLater() { G.life.rateLater = Date.now(); save(); changed(); }
-export const askToRate = () => !G.life.rating && G.life.sessions >= 3 && Date.now() - (G.life.rateLater || 0) > 7 * 864e5;
 
 // Hearted cards, newest first. Reset on the summary clears them; wiping progress keeps them.
 export const isHearted = id => (G.life.hearts || []).includes(id);
