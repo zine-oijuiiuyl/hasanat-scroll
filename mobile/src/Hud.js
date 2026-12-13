@@ -92,7 +92,7 @@ export default function Hud() {
             <Text style={s.pts}>{num(sTaps())}</Text>
           </View>
           <View style={{ width: 96, alignItems: "flex-end" }}>
-            <Pressable ref={target("done")} testID="done" onPress={() => { hapTick(); openView("history"); }} style={s.done}>
+            <Pressable ref={target("done")} testID="done" onPress={() => { hapTick(); openView("summary", { sm: finish() }); }} style={s.done}>
               <Text style={s.doneT}>{t("done")}</Text>
             </Pressable>
           </View>

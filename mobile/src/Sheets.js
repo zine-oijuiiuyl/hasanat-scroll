@@ -250,7 +250,8 @@ export function Summary({ sm }) {
   const rows = Object.entries(sm.said).map(([id, n]) => ({ d: BY_ID[id], n })).filter(r => r.d && r.n > 0).sort((a, b) => b.n - a.n);
   const max = Math.max(1, ...rows.map(r => r.n));
   const lt = L.said, lv = levelFor(lt);
-  const evolved = sm.stageEnd > sm.stageStart;
+  // Calm shows the same summary as game (Zine, 2026-12-13), only without the buddy.
+  const evolved = !isCalm() && sm.stageEnd > sm.stageStart;
   return (
     <Sheet bg={GREY_BG} actions={<>
       <Btn title={t("reset")} onPress={() => { hapTick(); resetSession(); maybeInterstitial(!!G.adhan); }} testID="reset" />
@@ -258,7 +259,7 @@ export function Summary({ sm }) {
     </>}>
       <Hero>
         <Text style={u.arh}>{sm.taps ? "مَا شَاءَ ٱللَّٰهُ" : "بِسْمِ ٱللَّٰهِ"}</Text>
-        {L.gender ? <BuddyArt gender={L.gender} stage={sm.stageEnd} width={200} height={172} /> : null}
+        {L.gender && !isCalm() ? <BuddyArt gender={L.gender} stage={sm.stageEnd} width={200} height={172} /> : null}
         <Cap>{sm.taps ? t("complete") : t("start")}</Cap>
         <CountUp to={sm.taps} evolved={evolved} />
         <Cap>{t("ptsSession")}</Cap>
@@ -453,7 +454,7 @@ function HistoryBody({ now }) {
   );
 }
 
-// Calm mode's Done screen: just the counts and the history.
+// Not opened any more: calm's Done shows the full summary like game (Zine, 2026-12-13).
 export function History() {
   return (
     <Sheet bg={GREY_BG} actions={<View style={{ flex: 1, maxWidth: 420 }}><Btn title={t("back")} primary onPress={closeView} testID="close" /></View>}>

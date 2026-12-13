@@ -594,8 +594,7 @@ export function onBackground() {
   saveNow();
 }
 export function onForeground() {
-  // Calm has no session summary: its points are already saved by finish(), so just drop it.
-  if (pending) { const sm = pending; pending = null; if (!isCalm()) openView("summary", { sm }); }
+  if (pending) { const sm = pending; pending = null; openView("summary", { sm }); }
   const l = G.life;
   if (l.lastSeen && Date.now() - l.lastSeen > AWAY_MS && !G.view && G.tourStep < 0 && l.gender) offerReview();
   if (l.lastSeen) {
