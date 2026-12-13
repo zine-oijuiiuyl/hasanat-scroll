@@ -616,7 +616,7 @@ export async function load() {
         AsyncStorage.setItem(KEY + ".unreadable", raw).catch(() => {});
         G.life = fresh();
       }
-    }
+    } else G.life.recite = false;   // first launch: reading aloud starts off (Zine, 2026-12-13); old users keep theirs
   } catch (e) { G.life = fresh(); readFailed = true; }
   try { prepare(); } catch (e) {
     // Saved progress the app can't use must never keep it from opening: start again from the defaults,
