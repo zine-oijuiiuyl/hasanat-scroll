@@ -25,6 +25,7 @@ import { Lesson, Review, Library, Reader } from "./LearnScreens";
 import { WEB_NOTE, askExactAlarm, exactAlarmOk, askLocation, hhmm, nextPrayer, pName, setAdhan, setPrayerOn, setReminders, updatePrayer, schedulePrayer } from "./prayer";
 import { VOICES, adhanNote, adhanOn, playAdhan, stopAdhan, voiceOf } from "./adhan";
 import { QiblaCompass } from "./Qibla";
+import { CalendarBody } from "./Calendar";
 import { SheetMiner } from "./Rock";
 import { HeartedPanel } from "./Hearts";
 import { WEATHERS } from "./Weather";
@@ -250,7 +251,8 @@ export function Summary({ sm }) {
   const rows = Object.entries(sm.said).map(([id, n]) => ({ d: BY_ID[id], n })).filter(r => r.d && r.n > 0).sort((a, b) => b.n - a.n);
   const max = Math.max(1, ...rows.map(r => r.n));
   const lt = L.said, lv = levelFor(lt);
-  const evolved = sm.stageEnd > sm.stageStart;
+  // Calm shows the same summary as game (Zine, 2026-12-13), only without the buddy.
+  const evolved = !isCalm() && sm.stageEnd > sm.stageStart;
   return (
     <Sheet bg={GREY_BG} actions={<>
       <Btn title={t("reset")} onPress={() => { hapTick(); resetSession(); maybeInterstitial(!!G.adhan); }} testID="reset" />
@@ -258,7 +260,7 @@ export function Summary({ sm }) {
     </>}>
       <Hero>
         <Text style={u.arh}>{sm.taps ? "مَا شَاءَ ٱللَّٰهُ" : "بِسْمِ ٱللَّٰهِ"}</Text>
-        {L.gender ? <BuddyArt gender={L.gender} stage={sm.stageEnd} width={200} height={172} /> : null}
+        {L.gender && !isCalm() ? <BuddyArt gender={L.gender} stage={sm.stageEnd} width={200} height={172} /> : null}
         <Cap>{sm.taps ? t("complete") : t("start")}</Cap>
         <CountUp to={sm.taps} evolved={evolved} />
         <Cap>{t("ptsSession")}</Cap>
@@ -453,7 +455,7 @@ function HistoryBody({ now }) {
   );
 }
 
-// Calm mode's Done screen: just the counts and the history.
+// Not opened any more: calm's Done shows the full summary like game (Zine, 2026-12-13).
 export function History() {
   return (
     <Sheet bg={GREY_BG} actions={<View style={{ flex: 1, maxWidth: 420 }}><Btn title={t("back")} primary onPress={closeView} testID="close" /></View>}>
@@ -560,6 +562,7 @@ export function Progress() {
         {/* The adhan switch is here too once prayer times are set up (Zine wanted it in the settings). */}
         {L.prayer ? <Toggle label={t("adhan")} value={adhanOn(L.prayer)} onChange={async v => { if (!v) stopAdhan(); const m = await setAdhan(v); if (m) toast("🕌", m); }} /> : null}
         <Btn title={"🧭 " + t("qbTitle")} onPress={() => openView("qibla")} testID="qiblaOpen" />
+        <Btn title={"📅 " + t("calTitle")} onPress={() => openView("calendar")} testID="calendarOpen" />
         <Btn title={"⚖️ " + (L.debt ? t("debtNew") : t("debtTitle"))} onPress={() => openView("debt")} />
         <LangPicker />
         {/* The sound switch sits on the Scroll sound line, like the Weather one (Zine, 2026-10-28). */}
@@ -720,6 +723,15 @@ export function Qibla() {
   );
 }
 
+// The Muslim calendar (Calendar.js), from the settings, between the Qibla and "Lighten the load" (Zine, 2026-12-13).
+export function CalendarSheet() {
+  return (
+    <Sheet actions={<View style={{ flex: 1, maxWidth: 420 }}><Btn title={t("back")} primary onPress={() => openView("progress")} testID="calBack" /></View>}>
+      <CalendarBody />
+    </Sheet>
+  );
+}
+
 export default function Sheets() {
   const v = G.view;
   if (!v) return null;
@@ -729,6 +741,7 @@ export default function Sheets() {
   if (v.name === "debt") return <Debt />;
   if (v.name === "prayer") return <Prayer />;
   if (v.name === "qibla") return <Qibla />;
+  if (v.name === "calendar") return <CalendarSheet />;
   if (v.name === "lesson") return <Lesson key={v.track + v.g} track={v.track} g={v.g} />;
   if (v.name === "review") return <Review offer={!!v.offer} />;
   if (v.name === "library") return <Library track={v.track} />;

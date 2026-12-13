@@ -180,7 +180,7 @@ function logCount() {
   l.allTime = (l.allTime || 0) + 1;
   save();
 }
-export const countNow = () => (isCalm() ? G.calmN || 0 : sTaps());
+export const countNow = () => sTaps();
 export const countToday = () => ((G.life.log || {})[dayKey()] || { n: 0 }).n;
 export const countAll = () => G.life.allTime || 0;
 
@@ -192,9 +192,10 @@ function scoreCard(el, quiet, repeat) {
     el.counted = true;
   }
   if (isCalm()) {
-    // Calm: no points, buddy or show, only a plain count of cards scrolled and taps at the top (Zine, 2026-10-28).
+    // Calm: no buddy or show, only a plain count at the top (Zine, 2026-10-28). The count is the same score
+    // as game mode, so cards scrolled in calm add to the session and lifetime points (Zine, 2026-12-13).
     G.life.lastSeen = Date.now(); save();
-    G.calmN = (G.calmN || 0) + 1;
+    G.S.said[el.id] = (G.S.said[el.id] || 0) + 1;
     logCount();
     // "Lighten the load" still goes down, without the rock: reaching zero is a quiet note at the top.
     if (lowerDebt()) { fx.up(); toast("⚖️", t("debtDoneT"), t("debtDoneS")); } else scrollSound();
@@ -615,7 +616,7 @@ export async function load() {
         AsyncStorage.setItem(KEY + ".unreadable", raw).catch(() => {});
         G.life = fresh();
       }
-    }
+    } else G.life.recite = false;   // first launch: reading aloud starts off (Zine, 2026-12-13); old users keep theirs
   } catch (e) { G.life = fresh(); readFailed = true; }
   try { prepare(); } catch (e) {
     // Saved progress the app can't use must never keep it from opening: start again from the defaults,
