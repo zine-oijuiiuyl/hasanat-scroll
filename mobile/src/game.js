@@ -525,7 +525,7 @@ const TOURS = {
     { k: "tutHeart", target: "heart", next: true },
     { k: "tutMute", target: "mute", next: true },
     { k: "tutBuddy", target: "buddy", next: true },
-    { k: "tutLevel", target: "lvl", wait: "open" },
+    { k: "tutSettings", target: "settings", wait: "open" },
     ...WITH_WEATHER,
     { k: "tutSins", target: "debt", next: true },
     { k: "tutDone", target: "done", next: true, vars: () => ({ b: t("done") }) },
