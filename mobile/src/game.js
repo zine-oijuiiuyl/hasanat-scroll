@@ -398,7 +398,7 @@ export function keepScrolling(sm) {
   const { undo } = G;
   if (undo && sm && undo.S.start === sm.start) {
     const l = G.life;
-    const keep = { rating: l.rating, rateLater: l.rateLater, hearts: l.hearts, lang: l.lang, sound: l.sound, haptics: l.haptics, scrollSound: l.scrollSound, weather: l.weather, weatherSound: l.weatherSound, recite: l.recite, muteWas: l.muteWas, volScroll: l.volScroll, volWx: l.volWx, volRecite: l.volRecite, feedBuddy: l.feedBuddy };
+    const keep = { terms: l.terms, rating: l.rating, rateLater: l.rateLater, hearts: l.hearts, lang: l.lang, sound: l.sound, haptics: l.haptics, scrollSound: l.scrollSound, weather: l.weather, weatherSound: l.weatherSound, recite: l.recite, muteWas: l.muteWas, volScroll: l.volScroll, volWx: l.volWx, volRecite: l.volRecite, feedBuddy: l.feedBuddy };
     G.life = Object.assign(undo.life, keep);
     G.S = undo.S; G.S.last = 0; save();
   }
@@ -462,9 +462,6 @@ export function pickBuddy(g) {
   maybeTour(1700);
 }
 export function swapBuddy() { G.life.gender = G.life.gender === "f" ? "m" : "f"; save(); changed(); }
-export function rate(n, quiet) { G.life.rating = n; save(); fx.up(); if (n >= 4 && !quiet) { fx.party(); emit("confetti", n === 5); } changed(); }
-export function rateLater() { G.life.rateLater = Date.now(); save(); changed(); }
-export const askToRate = () => !G.life.rating && G.life.sessions >= 3 && Date.now() - (G.life.rateLater || 0) > 7 * 864e5;
 
 // Hearted cards, newest first. Reset on the summary clears them; wiping progress keeps them.
 export const isHearted = id => (G.life.hearts || []).includes(id);
@@ -479,7 +476,7 @@ export function toggleHeart(id) {
 export function wipeEverything() {
   readFailed = false;   // a deliberate fresh start may be saved
   const l = G.life;
-  const keep = { mode: l.mode, gender: l.gender, lang: l.lang, sound: l.sound, haptics: l.haptics, scrollSound: l.scrollSound, weather: l.weather, weatherSound: l.weatherSound, recite: l.recite, muteWas: l.muteWas, volScroll: l.volScroll, volWx: l.volWx, volRecite: l.volRecite, feedBuddy: l.feedBuddy, tourDone: l.tourDone, tourSeen: l.tourSeen, rating: l.rating, prayer: l.prayer, tab: l.tab, hearts: l.hearts };
+  const keep = { terms: l.terms, mode: l.mode, gender: l.gender, lang: l.lang, sound: l.sound, haptics: l.haptics, scrollSound: l.scrollSound, weather: l.weather, weatherSound: l.weatherSound, recite: l.recite, muteWas: l.muteWas, volScroll: l.volScroll, volWx: l.volWx, volRecite: l.volRecite, feedBuddy: l.feedBuddy, tourDone: l.tourDone, tourSeen: l.tourSeen, rating: l.rating, prayer: l.prayer, tab: l.tab, hearts: l.hearts };
   G.life = Object.assign(fresh(), keep);
   G.buddyMood = "happy";
   G.S = newSession(); G.undo = null; clearCheers();

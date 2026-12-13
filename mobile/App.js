@@ -20,6 +20,7 @@ import Feed from "./src/Feed";
 import Hud from "./src/Hud";
 import Sheets from "./src/Sheets";
 import { Tour, Picker } from "./src/Tour";
+import { Terms, needTerms } from "./src/Terms";
 import { BuddyLayer, Floaters, Confetti } from "./src/Overlays";
 import Cinematic from "./src/Cinematic";
 import RockFree from "./src/Rock";
@@ -82,6 +83,7 @@ export default function App() {
             <Sheets />
           </ErrorBoundary>
           {picking() ? <Picker key={lang} /> : null}
+          {needTerms() ? <Terms key={"terms" + lang} /> : null}
           <Cinematic />
           <RockFree />
           <Confetti />
