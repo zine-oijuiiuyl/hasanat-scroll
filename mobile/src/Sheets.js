@@ -25,6 +25,7 @@ import { Lesson, Review, Library, Reader } from "./LearnScreens";
 import { WEB_NOTE, askExactAlarm, exactAlarmOk, askLocation, hhmm, nextPrayer, pName, setAdhan, setPrayerOn, setReminders, updatePrayer, schedulePrayer } from "./prayer";
 import { VOICES, adhanNote, adhanOn, playAdhan, stopAdhan, voiceOf } from "./adhan";
 import { QiblaCompass } from "./Qibla";
+import { CalendarBody } from "./Calendar";
 import { SheetMiner } from "./Rock";
 import { HeartedPanel } from "./Hearts";
 import { WEATHERS } from "./Weather";
@@ -561,6 +562,7 @@ export function Progress() {
         {/* The adhan switch is here too once prayer times are set up (Zine wanted it in the settings). */}
         {L.prayer ? <Toggle label={t("adhan")} value={adhanOn(L.prayer)} onChange={async v => { if (!v) stopAdhan(); const m = await setAdhan(v); if (m) toast("🕌", m); }} /> : null}
         <Btn title={"🧭 " + t("qbTitle")} onPress={() => openView("qibla")} testID="qiblaOpen" />
+        <Btn title={"📅 " + t("calTitle")} onPress={() => openView("calendar")} testID="calendarOpen" />
         <Btn title={"⚖️ " + (L.debt ? t("debtNew") : t("debtTitle"))} onPress={() => openView("debt")} />
         <LangPicker />
         {/* The sound switch sits on the Scroll sound line, like the Weather one (Zine, 2026-10-28). */}
@@ -721,6 +723,15 @@ export function Qibla() {
   );
 }
 
+// The Muslim calendar (Calendar.js), from the settings, between the Qibla and "Lighten the load" (Zine, 2026-12-13).
+export function CalendarSheet() {
+  return (
+    <Sheet actions={<View style={{ flex: 1, maxWidth: 420 }}><Btn title={t("back")} primary onPress={() => openView("progress")} testID="calBack" /></View>}>
+      <CalendarBody />
+    </Sheet>
+  );
+}
+
 export default function Sheets() {
   const v = G.view;
   if (!v) return null;
@@ -730,6 +741,7 @@ export default function Sheets() {
   if (v.name === "debt") return <Debt />;
   if (v.name === "prayer") return <Prayer />;
   if (v.name === "qibla") return <Qibla />;
+  if (v.name === "calendar") return <CalendarSheet />;
   if (v.name === "lesson") return <Lesson key={v.track + v.g} track={v.track} g={v.g} />;
   if (v.name === "review") return <Review offer={!!v.offer} />;
   if (v.name === "library") return <Library track={v.track} />;
