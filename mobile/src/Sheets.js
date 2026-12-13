@@ -16,6 +16,7 @@ import {
 } from "./game";
 import { t, levelTitle, stageName, badgeText, num, getLang, PRIVACY_URL } from "./i18n";
 import { BuddyArt } from "./Buddy";
+import { TERMS_URL } from "./Terms";
 import { Panel, Label, Cap, Bar, Tile, Tiles, Btn, Toggle, Choice, LangPicker, s as u } from "./ui";
 import { C, F, GOLD, SHEET_BG } from "./theme";
 import { fx, hapTick, scrollSound, setFxSettings } from "./fx";
@@ -555,7 +556,10 @@ export function Progress() {
       </Panel>
       <AdBanner />
       <Shop />
-      <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} testID="privacy"><Text style={s.rateLater}>{t("privacy")}</Text></Pressable>
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: 14 }}>
+        <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} testID="privacy"><Text style={s.rateLater}>{t("privacy")}</Text></Pressable>
+        <Pressable onPress={() => Linking.openURL(TERMS_URL).catch(() => {})} testID="terms-link"><Text style={s.rateLater}>{t("terms")}</Text></Pressable>
+      </View>
       <Text style={u.note}>{t("disclaimer")}{"\n"}Recitation: Mishary Alafasy (everyayah.com). Word timings: quran-align by Charles Parker, CC BY 4.0. Verse meanings: QuranEnc.com. Transliteration: Tanzil.net. Hadith texts: hadith-api by fawazahmed0. Dhikr and duas read by Hamad Al-Duraihim (Hisn al-Muslim recordings, via Adhkar-json by rn0x). Meadow sound: gluckose and kvgarlic (freesound.org, CC0). Adhan: Seyfula Islam and ejaz215 (CC BY 3.0), Adam-synagda (CC0), via Wikimedia Commons.{"\n"}{Platform.OS === "web" ? "Web v42" : Platform.OS === "android" ? "Android v2" : "Expo v2"}</Text>
     </Sheet>
   );

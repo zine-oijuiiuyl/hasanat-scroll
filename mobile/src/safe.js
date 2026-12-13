@@ -90,7 +90,7 @@ const log = v => map(v, k => DAY.test(k), d => (isObj(d) ? { n: int(d.n), h: map
 
 // `raw` is whatever was parsed; `fresh` makes the defaults; `opts` lists what the app knows:
 // { langs: [...], methods: [...], scrollSounds: [...], tabs: [...] }.
-const HANDLED = ["seen", "said", "sessions", "best", "streak", "bestStreak", "golden", "debtsCleared", "allTime", "rateLater", "lastSeen", "lastDay", "rating",
+const HANDLED = ["seen", "said", "sessions", "best", "streak", "bestStreak", "golden", "debtsCleared", "allTime", "rateLater", "lastSeen", "lastDay", "rating", "terms",
   "gender", "lang", "scrollSound", "mode", "tab", "weather", "learnTrack", "sound", "haptics", "tourDone", "weatherSound", "recite", "feedBuddy",
   "volWx", "volScroll", "volRecite", "tourSeen", "muteWas", "per", "badges", "hearts", "debt", "log", "prayer", "learn"];
 
@@ -109,6 +109,7 @@ export function sanitizeLife(raw, fresh, opts) {
   const ld = raw.lastDay;
   out.lastDay = (typeof ld === "number" && Number.isFinite(ld) && ld > 0) || (typeof ld === "string" && ld.length <= 40 && !Number.isNaN(Date.parse(ld))) ? ld : null;
   out.rating = int(raw.rating, 0, 5);
+  if (own(raw, "terms")) out.terms = int(raw.terms, 0, 99);   // the version of the terms of use agreed to (Terms.js)
   // Choices
   out.gender = oneOf(raw.gender, ["m", "f"], null);
   out.lang = oneOf(raw.lang, o.langs || [], null);
