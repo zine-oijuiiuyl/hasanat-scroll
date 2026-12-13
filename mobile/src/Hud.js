@@ -89,7 +89,7 @@ export default function Hud() {
           {/* Just a count: tapping it does nothing, history is behind Done (Zine, 2026-10-30). */}
           <View testID="count" style={[s.score, { flexDirection: "row", justifyContent: "center", gap: 6 }]}>
             <Ico e="📿" size={22} />
-            <Text style={s.pts}>{num(G.calmN || 0)}</Text>
+            <Text style={s.pts}>{num(sTaps())}</Text>
           </View>
           <View style={{ width: 96, alignItems: "flex-end" }}>
             <Pressable ref={target("done")} testID="done" onPress={() => { hapTick(); openView("history"); }} style={s.done}>
