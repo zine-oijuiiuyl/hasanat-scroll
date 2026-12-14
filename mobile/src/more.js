@@ -471,7 +471,7 @@ const MORE = [
   "ٱلدُّعَاءُ هُوَ ٱلْعِبَادَةُ",
   "Ad-du'a'u huwal-'ibadah",
   "Supplication is worship",
-  "Jami' at-Tirmidhi 3371",
+  "Jami' at-Tirmidhi 3372",
   1
  ],
  [

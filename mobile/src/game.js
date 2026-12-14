@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LIB, BY_ID, LANGS, RULES, PR_METHODS, isMilestone, levelFor, stageFor, BADGES, STAGES } from "./web-data";
 import "./hadith";
 import "./more";
+import { NAMES } from "./names";
 import { t, levelTitle, levelLine, badgeText, setLangRaw, pickLang, getLang, num } from "./i18n";
 import { fx, scrollSound, setFxSettings, ambient } from "./fx";
 import { sanitizeLife, parseBackup } from "./safe";
@@ -18,7 +19,7 @@ export const KEY = "hasanat.lifetime.v2";
 export const fresh = () => ({ seen: 0, said: 0, sessions: 0, best: 0, per: {}, streak: 0, bestStreak: 0, lastDay: null, badges: [], golden: 0, sound: true, gender: null, lang: null, debt: null, debtsCleared: 0, haptics: true, scrollSound: "dial", lastSeen: 0, tourDone: undefined, rating: 0, rateLater: 0, hearts: [] });
 
 // What the saved progress may hold (safe.js checks every field against these).
-const lifeOpts = () => ({ langs: Object.keys(LANGS), methods: Object.keys(PR_METHODS), scrollSounds: ["dial", "chime", "glass", "bubble"], tabs: ["dhikr", "dua", "muh", "quran"] });
+const lifeOpts = () => ({ langs: Object.keys(LANGS), methods: Object.keys(PR_METHODS), scrollSounds: ["dial", "chime", "glass", "bubble"], tabs: ["dhikr", "dua", "muh", "quran", "names"] });
 export const cleanLife = raw => sanitizeLife(raw, fresh, lifeOpts());
 
 // ---------- Change notification ----------
@@ -53,11 +54,15 @@ export const G = {
 };
 
 let saveTimer = 0;
+// Set when the phone couldn't read the saved progress at all (load): nothing is saved then, so a passing storage
+// error can't overwrite real progress with an empty one (2026-12-06).
+let readFailed = false;
 export const save = () => {
   clearTimeout(saveTimer);
+  if (readFailed) return;
   saveTimer = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(G.life)).catch(() => {}), 150);
 };
-export const saveNow = () => { clearTimeout(saveTimer); return AsyncStorage.setItem(KEY, JSON.stringify(G.life)).catch(() => {}); };
+export const saveNow = () => { clearTimeout(saveTimer); if (readFailed) return Promise.resolve(); return AsyncStorage.setItem(KEY, JSON.stringify(G.life)).catch(() => {}); };
 const syncFx = () => setFxSettings({ sound: G.life.sound, haptics: G.life.haptics, scrollSound: G.life.scrollSound || "dial", weatherSound: G.life.weatherSound !== false, volScroll: G.life.volScroll ?? 1, volWx: G.life.volWx ?? 1 });
 
 // ---------- Session ----------
@@ -94,9 +99,11 @@ function showMood() {
 }
 
 // ---------- Feed ----------
-export const tabOf = d => d.kind === "dua" ? "dua" : d.kind === "seerah" || d.kind === "hadith" ? "muh" : d.kind === "quran" ? "quran" : "dhikr";
+export const tabOf = d => d.kind === "name" ? "names" : d.kind === "dua" ? "dua" : d.kind === "seerah" || d.kind === "hadith" ? "muh" : d.kind === "quran" ? "quran" : "dhikr";
 let bag = [], lastId = null, nextIdx = 0, lastIdx = -1;
 function pick() {
+  // The 99 Names come in their order, from Ar-Rahman, and start again after the last.
+  if (G.tab === "names") return NAMES[nextIdx % NAMES.length];
   // The "muh" tab is now Hadith: only sayings of the Prophet ﷺ, not the cards about his life (Zine, 2026-10-28).
   if (!bag.length) bag = LIB.filter(d => tabOf(d) === G.tab && (G.tab !== "muh" || d.hadith)).flatMap(d => Array(d.w).fill(d)).sort(() => Math.random() - .5);
   let d = bag.pop();
@@ -106,7 +113,7 @@ function pick() {
 }
 function makeCard() {
   const d = pick();
-  const golden = !isCalm() && nextIdx > 3 && Math.random() < RULES.goldenChance;
+  const golden = !isCalm() && G.tab !== "names" && nextIdx > 3 && Math.random() < RULES.goldenChance;
   const idx = nextIdx++;
   return { key: G.tab + ":" + idx, idx, id: d.id, golden, counted: false, rep: 0, repAt: 0 };
 }
@@ -454,7 +461,7 @@ export function pickBuddy(g) {
   maybeTour(1700);
 }
 export function swapBuddy() { G.life.gender = G.life.gender === "f" ? "m" : "f"; save(); changed(); }
-export function rate(n) { G.life.rating = n; save(); fx.up(); if (n >= 4) { fx.party(); emit("confetti", n === 5); } changed(); }
+export function rate(n, quiet) { G.life.rating = n; save(); fx.up(); if (n >= 4 && !quiet) { fx.party(); emit("confetti", n === 5); } changed(); }
 export function rateLater() { G.life.rateLater = Date.now(); save(); changed(); }
 export const askToRate = () => !G.life.rating && G.life.sessions >= 3 && Date.now() - (G.life.rateLater || 0) > 7 * 864e5;
 
@@ -469,6 +476,7 @@ export function toggleHeart(id) {
 
 // Back to zero. The buddy, language, sound choices and hearted cards stay, since those are settings, not progress.
 export function wipeEverything() {
+  readFailed = false;   // a deliberate fresh start may be saved
   const l = G.life;
   const keep = { mode: l.mode, gender: l.gender, lang: l.lang, sound: l.sound, haptics: l.haptics, scrollSound: l.scrollSound, weather: l.weather, weatherSound: l.weatherSound, recite: l.recite, muteWas: l.muteWas, volScroll: l.volScroll, volWx: l.volWx, volRecite: l.volRecite, feedBuddy: l.feedBuddy, tourDone: l.tourDone, tourSeen: l.tourSeen, rating: l.rating, prayer: l.prayer, tab: l.tab, hearts: l.hearts };
   G.life = Object.assign(fresh(), keep);
@@ -490,6 +498,7 @@ export function backupText() {
 export function restoreText(text) {
   const r = parseBackup(text, fresh, lifeOpts());
   if (!r.ok) { toast("⚠️", t("badFile"), ""); return false; }
+  readFailed = false;   // a restored backup is the person's choice and may be saved
   G.life = r.life;
   if (G.life.gender && G.life.tourDone === undefined) G.life.tourDone = true;
   G.buddyMood = "happy";
@@ -515,6 +524,8 @@ const TOURS = {
     { k: "tutPoints", target: "pts", next: true },
     { k: "tutTabs", target: "tabs", next: true },
     { k: "tutRepeat", wait: "repeat", tapHand: true },
+    { k: "tutHeart", target: "heart", next: true },
+    { k: "tutMute", target: "mute", next: true },
     { k: "tutBuddy", target: "buddy", next: true },
     { k: "tutLevel", target: "lvl", wait: "open" },
     ...WITH_WEATHER,
@@ -526,6 +537,8 @@ const TOURS = {
     { k: "tutSwipe", wait: "scroll", hand: true },
     { k: "tutTabs", target: "tabs", next: true },
     { k: "tutRepeat", wait: "repeat", tapHand: true },
+    { k: "tutHeart", target: "heart", next: true },
+    { k: "tutMute", target: "mute", next: true },
     { k: "tutSins", target: "debt", next: true },
     { k: "tutSettings", target: "settings", wait: "open" },
     ...WITH_WEATHER,
@@ -590,8 +603,11 @@ export function onForeground() {
 }
 
 export async function load() {
+  let raw = null;
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    // One retry: a storage read can fail once while the phone is busy.
+    try { raw = await AsyncStorage.getItem(KEY); }
+    catch (e) { await new Promise(r => setTimeout(r, 300)); raw = await AsyncStorage.getItem(KEY); }
     if (raw) {
       try { G.life = cleanLife(JSON.parse(raw)); }
       catch (e) {
@@ -600,9 +616,11 @@ export async function load() {
         G.life = fresh();
       }
     }
-  } catch (e) { G.life = fresh(); }
+  } catch (e) { G.life = fresh(); readFailed = true; }
   try { prepare(); } catch (e) {
-    // Saved progress the app can't use must never keep it from opening: start again from the defaults.
+    // Saved progress the app can't use must never keep it from opening: start again from the defaults,
+    // keeping the old copy aside like unreadable progress.
+    if (raw) AsyncStorage.setItem(KEY + ".unreadable", raw).catch(() => {});
     G.life = fresh();
     try { prepare(); } catch (e2) { G.S = G.S || newSession(); }
   }
@@ -619,7 +637,7 @@ function prepare() {
   if (l.gender && l.tourDone === undefined) { l.tourDone = true; save(); }   // people who were here before the tutorial existed
   if (l.allTime === undefined) { l.allTime = l.said; save(); }   // the history starts here; earlier points count in the total
   if (l.tourDone && !l.tourSeen) { l.tourSeen = { [l.mode || "game"]: true }; save(); }   // before there was one tutorial per mode
-  G.tab = ["dhikr", "dua", "muh", "quran"].includes(l.tab) ? l.tab : "dhikr";
+  G.tab = ["dhikr", "dua", "muh", "quran", "names"].includes(l.tab) ? l.tab : "dhikr";
   G.page = l.mode === "learn" ? "learn" : "scroll";
   G.buddyMood = l.lastSeen ? moodFor((Date.now() - l.lastSeen) / 36e5) : "happy";
   G.S = newSession();

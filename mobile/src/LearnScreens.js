@@ -17,6 +17,8 @@ import { t, num, isRTL, getLang } from "./i18n";
 import { C, F, GOLD, SHEET_BG, tabSpace } from "./theme";
 import { target } from "./targets";
 import { fx, hapTick, buzz } from "./fx";
+import AdBanner from "./AdBanner";
+import { lessonLocked, shopVersion, subscribeShop } from "./monetize";
 import { Ico, IconText } from "./Icons";
 
 const TRACK_ICON = { q: "📖", h: "📜", d: "📿" };
@@ -155,6 +157,7 @@ const pathKey = () => {
 };
 export const LearnPath = memo(function LearnPath() {
   useSyncExternalStore(subscribe, pathKey);
+  useSyncExternalStore(subscribeShop, shopVersion);
   const [shown, setShown] = useState(G.page === "learn");
   useEffect(() => {
     if (shown) return;
@@ -207,6 +210,8 @@ function Path({ track }) {
   const onNode = useCallback((g, state) => {
     if (state === "lock") { buzz(); return showToast("🔒", t("locked")); }
     hapTick();
+    // Past the 7 free lessons, Premium ($1.99, paid once) is needed first (monetize.js).
+    if (lessonLocked(g)) return openView("unlock", { learn: true });
     openView("lesson", { track, g });
   }, [track]);
   return (
@@ -239,6 +244,7 @@ function Path({ track }) {
         <Chest open={progress >= set.to} onPress={() => { if (progress < set.to) { buzz(); showToast("🎁", t("chestLocked")); } }} />
         {after > 0 ? <IconText style={s.hint} size={13}>{"🔒 " + t("moreAfter")}</IconText> : null}
         {progress >= T.total ? <Text style={[s.hint, { color: C.gold1 }]}>{t("pathDone")}</Text> : null}
+        <AdBanner style={{ marginTop: 12 }} />
       </ScrollView>
     </Screen>
   );
@@ -307,7 +313,7 @@ function Choices({ ex, chosen, done, onPick, arabic }) {
   );
 }
 
-function Missing({ ex, chosen, done, onPick }) {
+function Missing({ ex, chosen, done, onPick, tr }) {
   const blank = chosen || "      ";
   const tStyle = ex.arabic ? [s.ar, { fontSize: 26, lineHeight: 50 }] : [s.mean, { fontSize: 18, lineHeight: 28, color: C.ink }];
   return (
@@ -318,6 +324,7 @@ function Missing({ ex, chosen, done, onPick }) {
           <Text style={[s.blank, done && (chosen === ex.right ? s.blankRight : s.blankWrong)]}> {blank} </Text>
           {ex.after ? " " + ex.after : ""}
         </Text>
+        {tr ? <Text style={s.mean}>{tr}</Text> : null}
       </View>
       <View style={s.bank}>
         {ex.opts.map((o, i) => (
@@ -330,11 +337,12 @@ function Missing({ ex, chosen, done, onPick }) {
   );
 }
 
-function Order({ ex, chosen, done, onPick }) {
+function Order({ ex, chosen, done, onPick, tr }) {
   const picked = chosen || [];
   const used = new Set(picked);
   return (
     <View style={{ gap: 18 }}>
+      {tr ? <View style={[s.item, s.ask]}><Text style={[s.mean, { color: C.ink }]}>{tr}</Text></View> : null}
       <View style={[s.answer, done && (orderOk(ex, picked) ? s.optRight : s.optWrong)]}>
         {picked.map(i => (
           <Pressable key={i} disabled={done} onPress={() => { hapTick(); onPick(picked.filter(x => x !== i)); }} style={s.tile}>
@@ -357,7 +365,12 @@ const isRight = (ex, a) => ex.type === "order" ? orderOk(ex, a || []) : a === ex
 const ready = (ex, a) => ex.type === "order" ? (a || []).length === ex.right.length : !!a;
 const QUESTION = { meaning: "meaningQ", next: "nextQ", missing: "missingQ", order: "orderQ", end: "endQ" };
 
+// The verse or dhikr in the app's language, shown under the Arabic. In "what does this mean"
+// it is the answer, so it only appears once the answer is checked. Hadith texts are too long to pair.
+const transOf = ex => ex.item && ex.item.kind !== "h" && ex.item.mean ? ex.item.mean : null;
+
 function Exercise({ ex, answer, done, onAnswer }) {
+  const tr = transOf(ex);
   return (
     <View style={{ gap: 18 }}>
       <Text style={s.q}>{t(QUESTION[ex.type])}</Text>
@@ -366,13 +379,14 @@ function Exercise({ ex, answer, done, onAnswer }) {
           {/* An ayah that recurs in its surah comes with the one before it, so the next one is clear. */}
           {ex.before ? <Text style={[s.ar, s.before, { fontSize: arSize(ex.before, 22), lineHeight: arSize(ex.before, 22) * 1.8 }]} numberOfLines={3}>{ex.before}</Text> : null}
           <Text style={[s.ar, { fontSize: arSize(ex.prompt, 32), lineHeight: arSize(ex.prompt, 32) * 1.9 }]}>{ex.prompt}</Text>
+          {tr && (ex.type === "next" || done) ? <Text style={s.mean}>{tr}</Text> : null}
           {ex.type === "next" ? <Text style={[s.ref, s.refGold]}>{ex.ref}</Text> : null}
         </View>
       ) : null}
       {ex.type === "end" ? <View style={[s.item, s.ask]}><Text style={[s.mean, { color: C.ink }]}>{ex.prompt} …</Text></View> : null}
       {ex.type === "order" ? <Text style={s.hintSmall}>{t("tapWords")}</Text> : null}
-      {ex.type === "missing" ? <Missing ex={ex} chosen={answer} done={done} onPick={onAnswer} />
-        : ex.type === "order" ? <Order ex={ex} chosen={answer} done={done} onPick={onAnswer} />
+      {ex.type === "missing" ? <Missing ex={ex} chosen={answer} done={done} onPick={onAnswer} tr={ex.arabic ? tr : null} />
+        : ex.type === "order" ? <Order ex={ex} chosen={answer} done={done} onPick={onAnswer} tr={tr} />
         : <Choices ex={ex} chosen={answer} done={done} onPick={onAnswer} arabic={ex.type === "next"} />}
     </View>
   );
