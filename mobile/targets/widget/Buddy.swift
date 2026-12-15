@@ -119,7 +119,7 @@ struct MediumView: View {
       if !s.snap.calm {
         Image(s.buddyImage).resizable().scaledToFit().frame(maxWidth: 130)
       }
-      VStack(alignment: .leading, spacing: 5) {
+      VStack(alignment: s.snap.calm ? .center : .leading, spacing: 5) {
         if !s.snap.calm {
           Text(s.line).font(.system(size: 13, weight: .semibold)).foregroundStyle(gold).lineLimit(2).minimumScaleFactor(0.7)
         }
@@ -139,7 +139,7 @@ struct MediumView: View {
         }
         NextPrayer(s: s)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity, alignment: s.snap.calm ? .center : .leading)
     }
   }
 }
