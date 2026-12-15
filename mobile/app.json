@@ -15,6 +15,11 @@
       "bundleIdentifier": "app.hasanatscroll.mobile",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.app.hasanatscroll.mobile"
+        ]
       }
     },
     "android": {
@@ -76,7 +81,8 @@
           "androidAppId": "ca-app-pub-3940256099942544~3347511713",
           "delayAppMeasurementInit": true
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "extra": {
       "eas": {
