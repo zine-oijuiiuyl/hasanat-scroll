@@ -6,6 +6,7 @@ import { useFonts } from "expo-font";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Amiri_700Bold } from "@expo-google-fonts/amiri";
 import { BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque";
+import { startWidgetSync } from "./src/widget";
 import { G, subscribe, getVersion, load, onBackground, onForeground, picking, changed, closeView, endTour } from "./src/game";
 import { getLang } from "./src/i18n";
 import { initSounds, resumeAmbient } from "./src/fx";
@@ -47,16 +48,18 @@ export default function App() {
     initSounds();
     // Tapping the prayer notification plays the adhan (adhan.js); the saved settings are loaded first.
     let unTap = () => {};
-    load().then(() => { schedulePrayer(); unTap = onNotificationTap(adhanFromNotification); });
+    // The iPhone widgets with the buddy (widget.js); does nothing in Expo Go, on Android and on the web.
+    let widget = { flush: () => {}, stop: () => {} };
+    load().then(() => { schedulePrayer(); unTap = onNotificationTap(adhanFromNotification); widget = startWidgetSync(); });
     // Ads and the $1 purchases, Android build only (monetize.js). After the saved progress, so the app opens first.
     initShop().catch(() => {});
     const sub = AppState.addEventListener("change", st => {
       // "inactive" also fires for the location and notification permission pop-ups, which must not end the session.
       if (st === "active") { onForeground(); schedulePrayer(); resumeAmbient(); }
-      else if (st === "background") { stopRecite(); onBackground(); }
+      else if (st === "background") { stopRecite(); onBackground(); widget.flush(); }
     });
     const unBack = listenBack();
-    return () => { sub.remove(); unBack(); unTap(); };
+    return () => { sub.remove(); unBack(); unTap(); widget.stop(); };
   }, []);
 
   const ready = fontsReady && G.loaded;
